@@ -19,6 +19,9 @@ class GDTrainTPL(BaseTrainTPL):
         'optim': 'adam',
         'eps': 1e-8,
         'weight_decay': 0.0, 
+
+        ## added decay function hyperparameter
+        'decay_function': 'exp',
     }
 
     def __init__(self, cfg: UnifyConfig):

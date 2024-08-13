@@ -33,6 +33,7 @@ class AKT(GDBaseModel):
         'final_fc_dim': 512      # dimension of final fully connected net before prediction
         'n_heads': 8      # number of heads. n_heads*d_feature = d_model
         'd_ff': 2048      # dimension for fully conntected net inside the basic block
+        'decay_function': 'exp'      # the function used for memory decay
     """
 
     default_cfg = {
@@ -45,6 +46,7 @@ class AKT(GDBaseModel):
         'final_fc_dim': 512,
         'n_heads': 8,
         'd_ff': 2048,
+        'decay_function': 'exp',
     }
     def _init_params(self):
         super()._init_params()
@@ -67,6 +69,7 @@ class AKT(GDBaseModel):
         self.final_fc_dim = self.modeltpl_cfg['final_fc_dim']
         self.n_heads = self.modeltpl_cfg['n_heads']
         self.d_ff = self.modeltpl_cfg['d_ff']
+        self.decay_function = self.modeltpl_cfg['decay_function']
         
     def build_model(self):
         embed_l = self.d_model
@@ -309,7 +312,7 @@ class MultiHeadAttention(nn.Module):
         return output
 
 
-def attention(q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
+def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
     """
     This is called by Multi-head atention object to find the values.
     """
@@ -333,18 +336,22 @@ def attention(q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
         dist_scores = dist_scores.sqrt().detach()
     m = nn.Softplus()
     gamma = -1. * m(gamma).unsqueeze(0)
-    # Exponential decay function (original untouched code)
-    total_effect = torch.clamp(torch.clamp((dist_scores * gamma).exp(), min=1e-5), max=1e5)
+    if self.decay_function == 'exp': 
+        # Exponential decay function (original untouched code)
+        total_effect = torch.clamp(torch.clamp((dist_scores * gamma).exp(), min=1e-5), max=1e5)
 
-    # Option 3.1 Feature Adaptation - Log decay function adaptation
-    #total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5)
+    elif self.decay_function == 'log': 
+        # Option 3.1 Feature Adaptation - Log decay function adaptation
+        total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5)
 
+    elif self.decay_function == 'sig': 
     # Option 3.2 Feature Adaptation - Sigmoid decay function adaptation
-    #sig = nn.Sigmoid()
-    #total_effect = torch.clamp(sig(-dist_scores * gamma), min=1e-5, max=1e5)
+        sig = nn.Sigmoid()
+        total_effect = torch.clamp(sig(-dist_scores * gamma), min=1e-5, max=1e5)
 
-    # Option 3.3 Feature Adaptation - Inverse decay function adaptation
-    #total_effect = torch.clamp(torch.div(torch.tensor(1), torch.clamp(dist_scores * gamma, min = 0) + torch.tensor(1)), min=1e-5, max=1e5)
+    else:
+        # Option 3.3 Feature Adaptation - Inverse decay function adaptation
+        total_effect = torch.clamp(torch.div(torch.tensor(1), torch.clamp(dist_scores * gamma, min = 0) + torch.tensor(1)), min=1e-5, max=1e5)
 
     scores = scores * total_effect
     ######################################################################################################################################
