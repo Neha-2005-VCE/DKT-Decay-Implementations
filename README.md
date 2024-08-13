@@ -36,10 +36,58 @@ We've integrated various decay mechanisms into our Deep Knowledge Tracing models
 
 ## Quick Start
 ### Installation
+Install `EduStudio`:
+
+```bash
+pip install -U edustudio
+```
 
 ### Data pre-process
 
 ### Run
+There are two methods to run a model. 
+
+1. Python file
+Create a python file (e.g., run.py) to run, the content is as follows:
+
+Example: Run `AKT` model:
+
+```python
+from edustudio.quickstart import run_edustudio
+
+run_edustudio(
+    dataset='Bridge2Algebra_0607',
+    cfg_file_name=None,
+    traintpl_cfg_dict={
+        'cls': 'GeneralTrainTPL',
+        'decay_function': 'exp'
+    },
+    datatpl_cfg_dict={
+        'cls': 'KTInterDataTPLCptUnfold'
+    },
+    modeltpl_cfg_dict={
+        'cls': 'AKT',
+    },
+    evaltpl_cfg_dict={
+        'clses': 'PredictionEvalTPL',
+    }
+)
+
+```
+
+Then run the following command: python run.py.
+
+2. Run with command
+
+```
+cd examples
+python run.py --dt Bridge2Algebra_0607 --modeltpl_cfg.cls AKT --traintpl_cfg.decay_function exp
+```
+
+
+To find out which templates are used for a model, we can find in the [Reference Table](https://edustudio.readthedocs.io/en/latest/user_guide/reference_table.html)
+
+
 
 ## References 
 - The models that have been involved in this research
