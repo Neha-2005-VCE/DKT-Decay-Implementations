@@ -28,6 +28,7 @@ class CT_NCM(GDBaseModel):
         'prelen2': 128,
         'dropout1': 0,
         'dropout2': 0,
+        'decay_function': 'exp',
     }
 
     def __init__(self, cfg):
@@ -50,6 +51,7 @@ class CT_NCM(GDBaseModel):
         self.prelen1 = self.modeltpl_cfg['prelen1']
         self.prelen2 = self.modeltpl_cfg['prelen2']
         self.loss_function = torch.nn.BCELoss()
+        self.decay_function = self.modeltpl_cfg['decay_function']
 
     def build_model(self):
         """Initialize the various components of the model"""
@@ -202,18 +204,24 @@ class CT_NCM(GDBaseModel):
         Returns:
             torch.Tensor: Data inside LSTM
         """
-
-        # c_delay = c_bar + (c - c_bar) * torch.exp(- delay * time_lag.unsqueeze(-1)) # original
-        # c_delay = c_bar # remove forgetting
-        # sig = nn.Sigmoid()
-        # c_delay = c_bar + (c - c_bar) * sig(- delay * time_lag.unsqueeze(-1)) # sigmoid decay
-        # c_delay = c_bar + (c - c_bar) * torch.pow(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5), 5)  # poly
-        # c_delay = c_bar + (c - c_bar) * torch.log1p(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5))  # log
-        # c_delay = c_bar + (c - c_bar) * (1.0 / (1.0 + torch.abs(- delay * time_lag.unsqueeze(-1)))) # inverse
-        decay_rate = 1.5
-        threshold = 0.5
-        c_delay = c_bar + (c - c_bar) * torch.where(torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0) > threshold, 
-                                                    torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0), torch.clamp(- delay * time_lag.unsqueeze(-1) * decay_rate, min=0, max=1.0)) # step
+        if self.decay_function == 'exp':
+            c_delay = c_bar + (c - c_bar) * torch.exp(- delay * time_lag.unsqueeze(-1)) # original
+        elif self.decay_function == 'rem':
+            c_delay = c_bar # remove forgetting
+        elif self.decay_function == 'sig':
+            sig = nn.Sigmoid()
+            c_delay = c_bar + (c - c_bar) * sig(- delay * time_lag.unsqueeze(-1)) # sigmoid decay
+        elif self.decay_function == 'pol': 
+            c_delay = c_bar + (c - c_bar) * torch.pow(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5), 5)  # poly
+        elif self.decay_function == 'log': 
+            c_delay = c_bar + (c - c_bar) * torch.log1p(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5))  # log
+        elif self.decay_function == 'inv': 
+            c_delay = c_bar + (c - c_bar) * (1.0 / (1.0 + torch.abs(- delay * time_lag.unsqueeze(-1)))) # inverse
+        else:
+            decay_rate = 1.5
+            threshold = 0.5
+            c_delay = c_bar + (c - c_bar) * torch.where(torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0) > threshold, 
+                                                        torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0), torch.clamp(- delay * time_lag.unsqueeze(-1) * decay_rate, min=0, max=1.0)) # step
 
 
 
