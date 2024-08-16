@@ -22,7 +22,8 @@ class DKTForget(GDBaseModel):
         'num_layers': 1,
         'dropout_rate': 0.2,
         'rnn_or_lstm': 'lstm',
-        'integration_type': 'concat_multiply'
+        'integration_type': 'concat_multiply',
+        'decay_function': 'exp',
     }
 
     def build_cfg(self):
@@ -31,78 +32,73 @@ class DKTForget(GDBaseModel):
         self.n_rgap = self.datatpl_cfg['dt_info']['n_rgap']
         self.n_sgap = self.datatpl_cfg['dt_info']['n_sgap']
         self.n_pcount = self.datatpl_cfg['dt_info']['n_pcount']
+        self.decay_function = self.modeltpl_cfg['decay_function']
         assert self.modeltpl_cfg['rnn_or_lstm'] in {'rnn', 'lstm'}
 
-    # Option 1: DKT+forgetting 's original implementation of forgetting (untouched original code)
-    ######################################################################################################################################
     def build_model(self):
-        self.exer_emb = nn.Embedding(
-            self.n_item * 2, self.modeltpl_cfg['emb_size']
-        )
-        self.integration_compont = IntegrationComponent(
-            n_rgap=self.n_rgap, n_sgap=self.n_sgap, n_pcount=self.n_pcount,
-            emb_dim=self.modeltpl_cfg['emb_size'], device=self.device,
-            integration_type=self.modeltpl_cfg['integration_type']
-        )
-        if self.modeltpl_cfg['rnn_or_lstm'] == 'rnn':
-            self.seq_model = nn.RNN(
-                self.integration_compont.output_dim, self.modeltpl_cfg['emb_size'], 
-                self.modeltpl_cfg['num_layers'], batch_first=True
+        if self.decay_function == "rem":
+            self.exer_emb = nn.Embedding(
+                self.n_item * 2, self.modeltpl_cfg['emb_size']
             )
+            self.integration_compont = IntegrationComponent(
+                n_rgap=self.n_rgap, n_sgap=self.n_sgap, n_pcount=self.n_pcount,
+                emb_dim=self.modeltpl_cfg['emb_size'], device=self.device,
+                integration_type=self.modeltpl_cfg['integration_type']
+            )
+            if self.modeltpl_cfg['rnn_or_lstm'] == 'rnn':
+                self.seq_model = nn.RNN(
+                    # Remove the layer representing forgetting 
+                    self.modeltpl_cfg['emb_size'], self.modeltpl_cfg['emb_size'], ## adjust the shape after removing forgetting
+                    self.modeltpl_cfg['num_layers'], batch_first=True
+                )
+            else:
+                self.seq_model = nn.LSTM(
+                    # Remove the layer representing forgetting  
+                    self.modeltpl_cfg['emb_size'], self.modeltpl_cfg['emb_size'], ## adjust the shape after removing forgetting
+                    self.modeltpl_cfg['num_layers'], batch_first=True
+                )
+            self.dropout_layer = nn.Dropout(self.modeltpl_cfg['dropout_rate'])
+            ## adjust the shape after removing forgetting
+            self.fc_layer = nn.Linear(self.modeltpl_cfg['emb_size'], self.n_item) 
+
         else:
-            self.seq_model = nn.LSTM(
-                self.integration_compont.output_dim, self.modeltpl_cfg['emb_size'], 
-                self.modeltpl_cfg['num_layers'], batch_first=True
+            self.exer_emb = nn.Embedding(
+                self.n_item * 2, self.modeltpl_cfg['emb_size']
             )
-        self.dropout_layer = nn.Dropout(self.modeltpl_cfg['dropout_rate'])
-        self.fc_layer = nn.Linear(self.integration_compont.output_dim, self.n_item)
+            self.integration_compont = IntegrationComponent(
+                n_rgap=self.n_rgap, n_sgap=self.n_sgap, n_pcount=self.n_pcount,
+                emb_dim=self.modeltpl_cfg['emb_size'], device=self.device,
+                integration_type=self.modeltpl_cfg['integration_type']
+            )
+            if self.modeltpl_cfg['rnn_or_lstm'] == 'rnn':
+                self.seq_model = nn.RNN(
+                    self.integration_compont.output_dim, self.modeltpl_cfg['emb_size'], 
+                    self.modeltpl_cfg['num_layers'], batch_first=True
+                )
+            else:
+                self.seq_model = nn.LSTM(
+                    self.integration_compont.output_dim, self.modeltpl_cfg['emb_size'], 
+                    self.modeltpl_cfg['num_layers'], batch_first=True
+                )
+            self.dropout_layer = nn.Dropout(self.modeltpl_cfg['dropout_rate'])
+            self.fc_layer = nn.Linear(self.integration_compont.output_dim, self.n_item)
 
     def forward(self, exer_seq, label_seq, r_gap, s_gap, p_count, **kwargs):
-        input_x = self.exer_emb(exer_seq + label_seq.long() * self.n_item)
-        input_x = self.integration_compont(input_x, r_gap, s_gap, p_count)
-        h, _ = self.seq_model(input_x)
-        output = self.integration_compont(h, r_gap, s_gap, p_count)
-        output = self.dropout_layer(output)
-        y_pd = self.fc_layer(output).sigmoid()
-        return y_pd
-    ###################################################################################################################################### 
-
-
-    # Option 2: Feature Removal - remove forgetting
-    ######################################################################################################################################
-    # def build_model(self):
-    #     self.exer_emb = nn.Embedding(
-    #         self.n_item * 2, self.modeltpl_cfg['emb_size']
-    #     )
-    #     self.integration_compont = IntegrationComponent(
-    #         n_rgap=self.n_rgap, n_sgap=self.n_sgap, n_pcount=self.n_pcount,
-    #         emb_dim=self.modeltpl_cfg['emb_size'], device=self.device,
-    #         integration_type=self.modeltpl_cfg['integration_type']
-    #     )
-    #     if self.modeltpl_cfg['rnn_or_lstm'] == 'rnn':
-    #         self.seq_model = nn.RNN(
-    #             # Remove the layer representing forgetting 
-    #             self.modeltpl_cfg['emb_size'], self.modeltpl_cfg['emb_size'], ## adjust the shape after removing forgetting
-    #             self.modeltpl_cfg['num_layers'], batch_first=True
-    #         )
-    #     else:
-    #         self.seq_model = nn.LSTM(
-    #             # Remove the layer representing forgetting  
-    #             self.modeltpl_cfg['emb_size'], self.modeltpl_cfg['emb_size'], ## adjust the shape after removing forgetting
-    #             self.modeltpl_cfg['num_layers'], batch_first=True
-    #         )
-    #     self.dropout_layer = nn.Dropout(self.modeltpl_cfg['dropout_rate'])
-    #     ## adjust the shape after removing forgetting
-    #     self.fc_layer = nn.Linear(self.modeltpl_cfg['emb_size'], self.n_item) 
-
-    # def forward(self, exer_seq, label_seq, r_gap, s_gap, p_count, **kwargs):
-    #     input_x = self.exer_emb(exer_seq + label_seq.long() * self.n_item)
-    #     # Remove input and output forgetting vectors
-    #     output, _ = self.seq_model(input_x)   # After removing forgetting, the output is essentially equal to h 
-    #     output = self.dropout_layer(output)
-    #     y_pd = self.fc_layer(output).sigmoid()
-    #     return y_pd
-    ###################################################################################################################################### 
+        if self.decay_function == "rem":
+            input_x = self.exer_emb(exer_seq + label_seq.long() * self.n_item)
+            # Remove input and output forgetting vectors
+            output, _ = self.seq_model(input_x)   # After removing forgetting, the output is essentially equal to h 
+            output = self.dropout_layer(output)
+            y_pd = self.fc_layer(output).sigmoid()
+            return y_pd
+        else:
+            input_x = self.exer_emb(exer_seq + label_seq.long() * self.n_item)
+            input_x = self.integration_compont(input_x, r_gap, s_gap, p_count)
+            h, _ = self.seq_model(input_x)
+            output = self.integration_compont(h, r_gap, s_gap, p_count)
+            output = self.dropout_layer(output)
+            y_pd = self.fc_layer(output).sigmoid()
+            return y_pd
 
     @torch.no_grad()
     def predict(self, **kwargs):
@@ -176,13 +172,21 @@ class IntegrationComponent(nn.Module):
     def multiply(self, v_t, r_gap, s_gap, p_count):
         rgap, sgap, pcount = self.rgap_eye[r_gap], self.sgap_eye[s_gap], self.pcount_eye[p_count]
         c_t = torch.cat((rgap, sgap, pcount), -1)
-        #Cct = self.C(c_t)
-        #Cct = torch.pow(self.C(c_t), 5)
-        #Cct = torch.log(1 + torch.abs(self.C(c_t)))
-        #Cct = torch.sigmoid(self.C(c_t))
-        #Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
-        steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
-        Cct = 1 - 0.5 * steps
+        if self.decay_function == "exp":
+            Cct = torch.exp(self.C(c_t))
+        elif self.decay_function == "log":
+            Cct = torch.log(1 + torch.abs(self.C(c_t)))
+        elif self.decay_function == "sig":
+            Cct = torch.sigmoid(self.C(c_t))
+        elif self.decay_function == "pol":
+            Cct = torch.pow(self.C(c_t), 5)
+        elif self.decay_function == "inv":
+            Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
+        if self.decay_function == "step":
+            steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
+            Cct = 1 - 0.5 * steps
+        else:
+            Cct = self.C(c_t)
         theta = torch.mul(v_t, Cct)
         return theta
 
@@ -191,14 +195,21 @@ class IntegrationComponent(nn.Module):
         sgap = self.sgap_eye[s_gap]
         pcount = self.pcount_eye[p_count]
         c_t = torch.cat((rgap, sgap, pcount), -1)
-        #Cct = self.C(c_t)
-        #Cct = torch.pow(self.C(c_t), 5)
-        #Cct = torch.log(1 + torch.abs(self.C(c_t)))
-        #Cct = torch.exp(self.C(c_t))
-        #Cct = torch.sigmoid(self.C(c_t))
-        #Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
-        steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
-        Cct = 1 - 0.5 * steps
+        if self.decay_function == "exp":
+            Cct = torch.exp(self.C(c_t))
+        elif self.decay_function == "log":
+            Cct = torch.log(1 + torch.abs(self.C(c_t)))
+        elif self.decay_function == "sig":
+            Cct = torch.sigmoid(self.C(c_t))
+        elif self.decay_function == "pol":
+            Cct = torch.pow(self.C(c_t), 5)
+        elif self.decay_function == "inv":
+            Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
+        elif self.decay_function == "step":
+            steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
+            Cct = 1 - 0.5 * steps
+        else:
+            Cct = self.C(c_t)
         theta = torch.mul(v_t, Cct)
         theta = torch.cat((theta, c_t), -1)
         return theta
