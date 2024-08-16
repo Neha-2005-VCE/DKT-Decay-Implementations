@@ -114,9 +114,6 @@ class AKT(GDBaseModel):
 
         c_reg_loss = torch.tensor(0).to(self.device)
 
-        # Question difficulty implementation
-        # Option 2: Block out the following code to remove AKT's question difficulty feature
-        ######################################################################################################################################
         if self.n_pid > 0:
             q_embed_diff_data = self.q_embed_diff(cpt_unfold_seq)
             pid_embed_data = self.difficult_param(exer_seq)
@@ -128,7 +125,6 @@ class AKT(GDBaseModel):
                 qa_embed_data = qa_embed_data + pid_embed_data * (qa_embed_diff_data + q_embed_diff_data)
             ## c_reg_loss when QD is incorporated
             c_reg_loss = (pid_embed_data ** 2.).sum() * self.l2
-        ######################################################################################################################################
 
         d_output = self.model(q_embed_data, qa_embed_data)
 
@@ -317,44 +313,43 @@ def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
     This is called by Multi-head atention object to find the values.
     """
     scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)
-    bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
+    if self.decay_function != "rem":
 
-    # Forgetting implementation
-    # Option 1: Block out the following section to remove AKT's forgetting feature
-    ######################################################################################################################################
-    x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
-    x2 = x1.transpose(0, 1).contiguous()
+        bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
+        x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
+        x2 = x1.transpose(0, 1).contiguous()
 
-    with torch.no_grad():
-        scores_ = scores.masked_fill(mask == 0, -1e32)
-        scores_ = F.softmax(scores_, dim=-1)
-        scores_ = scores_ * mask.float().to(device)
-        distcum_scores = torch.cumsum(scores_, dim=-1)
-        disttotal_scores = torch.sum(scores_, dim=-1, keepdim=True)
-        position_effect = torch.abs(x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)
-        dist_scores = torch.clamp((disttotal_scores - distcum_scores) * position_effect, min=0.)
-        dist_scores = dist_scores.sqrt().detach()
-    m = nn.Softplus()
-    gamma = -1. * m(gamma).unsqueeze(0)
-    if self.decay_function == 'exp': 
-        # Exponential decay function (original untouched code)
-        total_effect = torch.clamp(torch.clamp((dist_scores * gamma).exp(), min=1e-5), max=1e5)
-
-    elif self.decay_function == 'log': 
-        # Option 3.1 Feature Adaptation - Log decay function adaptation
-        total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5)
-
-    elif self.decay_function == 'sig': 
-    # Option 3.2 Feature Adaptation - Sigmoid decay function adaptation
-        sig = nn.Sigmoid()
-        total_effect = torch.clamp(sig(-dist_scores * gamma), min=1e-5, max=1e5)
-
-    else:
-        # Option 3.3 Feature Adaptation - Inverse decay function adaptation
-        total_effect = torch.clamp(torch.div(torch.tensor(1), torch.clamp(dist_scores * gamma, min = 0) + torch.tensor(1)), min=1e-5, max=1e5)
-
-    scores = scores * total_effect
-    ######################################################################################################################################
+        with torch.no_grad():
+            scores_ = scores.masked_fill(mask == 0, -1e32)
+            scores_ = F.softmax(scores_, dim=-1)
+            scores_ = scores_ * mask.float().to(device)
+            distcum_scores = torch.cumsum(scores_, dim=-1)
+            disttotal_scores = torch.sum(scores_, dim=-1, keepdim=True)
+            position_effect = torch.abs(x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)
+            dist_scores = torch.clamp((disttotal_scores - distcum_scores) * position_effect, min=0.)
+            dist_scores = dist_scores.sqrt().detach()
+        m = nn.Softplus()
+        gamma = -1. * m(gamma).unsqueeze(0)
+        if self.decay_function == "exp":
+            total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
+        elif self.decay_function == "log":
+            total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
+        elif self.decay_function == "sig":
+            total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
+        elif self.decay_function == "pol":
+            p=5
+            normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
+            total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
+        elif self.decay_function == "inv":
+            epsilon = 1e-5
+            total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
+        else:
+            decay_rate = 1.5
+            threshold = 0.5
+            total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
+                                       torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
+        
+        scores = scores * total_effect
 
     scores.masked_fill(mask == 0, -1e23)
     scores = F.softmax(scores, dim=-1)

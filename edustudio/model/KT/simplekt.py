@@ -18,6 +18,7 @@ class SimpleKT(GDBaseModel):
         'final_fc_dim': 512,
         'n_heads': 8,
         'd_ff': 2048,
+        'decay_function': 'exp',
     }
 
     def __init__(self, cfg):
@@ -47,6 +48,7 @@ class SimpleKT(GDBaseModel):
         self.d_ff = self.modeltpl_cfg['d_ff']
         self.seq_len = self.datatpl_cfg['dt_info']['real_window_size']
         self.device = self.traintpl_cfg['device']
+        self.decay_function = self.modeltpl_cfg['decay_function']
 
     def build_model(self):
         embed_l = self.d_model
@@ -94,13 +96,7 @@ class SimpleKT(GDBaseModel):
             qa_data = label_seq.long()
             qa_embed_data = self.qa_embed(qa_data) + q_embed_data
 
-        # Question difficulty is activated
-        # Option 2: Feature Removal - comment out this entire conditional to remove QD completely from simpleKT 
-        ###################################################################
         if self.n_pid > 0:
-            
-            # Option 1: simpleKT's original QD implementation (untouched original code)
-            ###################################################################
             q_embed_diff_data = self.q_embed_diff(cpt_unfold_seq)   # simpleKT QD
             pid_embed_data = self.difficult_param(exer_seq)   # simpleKT QD
             q_embed_data = q_embed_data + pid_embed_data * q_embed_diff_data   # simpleKT QD
@@ -112,16 +108,6 @@ class SimpleKT(GDBaseModel):
             else:   # simpleKT QD
                 qa_embed_data = qa_embed_data + pid_embed_data * (qa_embed_diff_data + q_embed_diff_data)   # simpleKT QD
                 qa_embed_data = qa_embed_data + (qa_embed_diff_data + q_embed_diff_data)   # simpleKT QD
-            ###################################################################
-
-
-            # Option 3: Feature Swap - perform swapping of its own QD with HawkesKT's
-            ###################################################################
-            #problems = exer_seq    # HawkesKT QD
-            #problem_bias = self.problem_base(problems).squeeze(dim=-1)   # HawkesKT QD
-            #q_embed_data = problem_bias + q_embed_data    # HawkesKT QD
-            #qa_embed_data = problem_bias + qa_embed_data     # HawkesKT QD
-            ###################################################################
 
         d_output = self.model(q_embed_data, qa_embed_data)
         concat_q = torch.cat([d_output, q_embed_data], dim=-1)
@@ -343,53 +329,54 @@ class MultiHeadAttention(nn.Module):
         return output
 
 
-def attention(q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None): #-------AS:gamma
+def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None): #-------AS:gamma
     """
     This is called by Multi-head atention object to find the values.
     """
     # d_k: 每一个头的dim
     scores = torch.matmul(q, k.transpose(-2, -1)) / \
              math.sqrt(d_k)  # BS, 8, seqlen, seqlen
-    bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
-    #------AS: calculated distance, then apply decay function onto the attention score[same as AKT]
-    #------AS: start here---------
-    x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
-    x2 = x1.transpose(0, 1).contiguous()
+    if self.decay_function != "rem":
+        bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
+        #------AS: calculated distance, then apply decay function onto the attention score[same as AKT]
+        #------AS: start here---------
+        x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
+        x2 = x1.transpose(0, 1).contiguous()
 
-    with torch.no_grad():
-        scores_ = scores.masked_fill(mask == 0, -1e32)
-        scores_ = F.softmax(scores_, dim=-1)  # BS,8,seqlen,seqlen
-        scores_ = scores_ * mask.float().to(device)
-        distcum_scores = torch.cumsum(scores_, dim=-1)  # bs, 8, sl, sl
-        disttotal_scores = torch.sum(
-            scores_, dim=-1, keepdim=True)  # bs, 8, sl, 1
-        position_effect = torch.abs(
-            x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)  # 1, 1, seqlen, seqlen
-        # bs, 8, sl, sl positive distance
-        dist_scores = torch.clamp(
-            (disttotal_scores - distcum_scores) * position_effect, min=0.)
-        dist_scores = dist_scores.sqrt().detach()
-    m = nn.Softplus()
-    gamma = -1. * m(gamma).unsqueeze(0)  # 1,8,1,1
-    #total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
-    #----------------------sig-------------------------------------------------
-    #total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
-    #----------------------log-------------------------------------------------------
-    #total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
-    #-----------------------inverse------------------------------------------------------------
-    # epsilon = 1e-5
-    # total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
-    #-------------------------poly5-------------------------------------------------------
-    # p=5
-    # normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
-    # total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
-    #------------------------ step-------------------------------------------------------
-    decay_rate = 1.5
-    threshold = 0.5
-    total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
-                                                              torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
-
-    scores = scores * total_effect
+        with torch.no_grad():
+            scores_ = scores.masked_fill(mask == 0, -1e32)
+            scores_ = F.softmax(scores_, dim=-1)  # BS,8,seqlen,seqlen
+            scores_ = scores_ * mask.float().to(device)
+            distcum_scores = torch.cumsum(scores_, dim=-1)  # bs, 8, sl, sl
+            disttotal_scores = torch.sum(
+                scores_, dim=-1, keepdim=True)  # bs, 8, sl, 1
+            position_effect = torch.abs(
+                x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)  # 1, 1, seqlen, seqlen
+            # bs, 8, sl, sl positive distance
+            dist_scores = torch.clamp(
+                (disttotal_scores - distcum_scores) * position_effect, min=0.)
+            dist_scores = dist_scores.sqrt().detach()
+        m = nn.Softplus()
+        gamma = -1. * m(gamma).unsqueeze(0)  # 1,8,1,1
+        if self.decay_function == "exp":
+            total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
+        elif self.decay_function == "log":
+            total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
+        elif self.decay_function == "sig":
+            total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
+        elif self.decay_function == "pol":
+            p=5
+            normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
+            total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
+        elif self.decay_function == "inv":
+            epsilon = 1e-5
+            total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
+        else:
+            decay_rate = 1.5
+            threshold = 0.5
+            total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
+                                                                torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
+        scores = scores * total_effect
     #------AS: Ends here---------
     scores.masked_fill_(mask == 0, -1e32).to(device)
     scores = F.softmax(scores, dim=-1)  # BS,8,seqlen,seqlen

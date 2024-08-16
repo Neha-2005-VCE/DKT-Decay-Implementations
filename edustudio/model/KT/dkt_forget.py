@@ -172,7 +172,9 @@ class IntegrationComponent(nn.Module):
     def multiply(self, v_t, r_gap, s_gap, p_count):
         rgap, sgap, pcount = self.rgap_eye[r_gap], self.sgap_eye[s_gap], self.pcount_eye[p_count]
         c_t = torch.cat((rgap, sgap, pcount), -1)
-        if self.decay_function == "exp":
+        if self.decay_function == "non":
+            Cct = self.C(c_t)
+        elif self.decay_function == "exp":
             Cct = torch.exp(self.C(c_t))
         elif self.decay_function == "log":
             Cct = torch.log(1 + torch.abs(self.C(c_t)))
@@ -182,11 +184,9 @@ class IntegrationComponent(nn.Module):
             Cct = torch.pow(self.C(c_t), 5)
         elif self.decay_function == "inv":
             Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
-        if self.decay_function == "step":
+        else:
             steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
             Cct = 1 - 0.5 * steps
-        else:
-            Cct = self.C(c_t)
         theta = torch.mul(v_t, Cct)
         return theta
 
@@ -195,7 +195,9 @@ class IntegrationComponent(nn.Module):
         sgap = self.sgap_eye[s_gap]
         pcount = self.pcount_eye[p_count]
         c_t = torch.cat((rgap, sgap, pcount), -1)
-        if self.decay_function == "exp":
+        if self.decay_function == "non":
+            Cct = self.C(c_t)
+        elif self.decay_function == "exp":
             Cct = torch.exp(self.C(c_t))
         elif self.decay_function == "log":
             Cct = torch.log(1 + torch.abs(self.C(c_t)))
@@ -205,11 +207,9 @@ class IntegrationComponent(nn.Module):
             Cct = torch.pow(self.C(c_t), 5)
         elif self.decay_function == "inv":
             Cct = 1.0 / (1.0 + torch.abs(self.C(c_t)))
-        elif self.decay_function == "step":
+        else:
             steps = torch.floor(self.C(c_t) / 10)  # Calculate number of steps
             Cct = 1 - 0.5 * steps
-        else:
-            Cct = self.C(c_t)
         theta = torch.mul(v_t, Cct)
         theta = torch.cat((theta, c_t), -1)
         return theta
