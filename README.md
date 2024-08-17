@@ -36,13 +36,29 @@ We've integrated various decay mechanisms into our Deep Knowledge Tracing models
 
 ## Quick Start
 ### Installation
-Install `EduStudio`:
+All implementations are conducted via the public available [EduStudio](https://edustudio.ai) library. EduStudio is compatible with the following operating systems: Linux, Windows 10 and macOS X. Python 3.8 (or later), torch 1.10.0 (or later) are required to instal EduStudio. There are two ways to install EduStudio.
+
+#### Instal from pip
+To install `EduStudio` from pip, only the following command is needed:
 
 ```bash
 pip install -U edustudio
 ```
+#### Instal from source
+First, download the source files from GitHub:
+```bash
+git clone https://github.com/HFUT-LEC/EduStudio.git && cd EduStudio
+```
 
-### Data pre-process
+Then run the following command to instal:
+```bash
+pip install -e . --verbose
+```
+
+### Data pre-processing
+
+
+
 
 ### Run
 There are two methods to run a model. 
