@@ -36,36 +36,49 @@ We've integrated various decay mechanisms into our Deep Knowledge Tracing models
 
 ## Quick Start
 ### Installation
-All implementations are conducted via the public available [EduStudio](https://edustudio.ai) library. EduStudio is compatible with the following operating systems: Linux, Windows 10 and macOS X. Python 3.8 (or later), torch 1.10.0 (or later) are required to instal EduStudio. There are two ways to install EduStudio.
+All implementations are conducted via the publicly available [EduStudio](https://edustudio.ai) library. EduStudio is compatible with the following operating systems: Linux, Windows 10 and macOS X. 
 
-#### Instal from pip
-To install `EduStudio` from pip, only the following command is needed:
+Python 3.8 (or later) and torch 1.10.0 (or later) are required to instal EduStudio. There are two ways to install EduStudio.
+
+#### 1. Instal from pip
+To install `EduStudio` from pip, please run the following command:
 
 ```bash
 pip install -U edustudio
 ```
-#### Instal from source
+#### 2. Instal from source
 First, download the source files from GitHub:
 ```bash
 git clone https://github.com/HFUT-LEC/EduStudio.git && cd EduStudio
 ```
 
-Then run the following command to instal:
+Then run the following command:
 ```bash
 pip install -e . --verbose
 ```
 
-### Data pre-processing
+### Data Pre-processing
 
 Data is pre-processed via a sequence of atomic operations. The first atomic operation, inheriting the protocol class `BaseRaw2Mid`, processes raw data into middle data. The following atomic operations, inheriting the protocol class `BaseMid2Cache`, construct the process from middle data to cache data. Cache data is in the format convenient for model usage. For demonstration purposes we have pre-processed data from the `BA06` and `NIPS34` datasets into middle data. For all other datasets, the data can be downloaded from their original sources provided in the References section and pre-processed using the [Raw2Mid](https://edustudio.readthedocs.io/en/latest/features/atomic_operations.html) data atomic operations.
 
-### Run
-There are two methods to run a model. 
+### Running a Model
+A model can be run by a Python file or simply a command. To execute the desired decay function, simply tune the `decay_function` hyperparameter in the Python file or command line to the specific function. The table below shows all the tunable decay function options. For AKT, HawkesKT, RKT, simpleKT and CT_NCM, the default original setting is `'exp'` as explained in their original papers. For DKTForget, the original model does not consider a memory decay function, hence its default original setting is `'non'`. 
 
-1. Python file
-Create a python file (e.g., run.py) to run, the content is as follows:
+| **Name** | **Hyperparameter Setting** |
+|----------|--------------|
+| Remove forgetting | `'rem'` |
+| No decay | `'non'` |
+| Exponential decay | `'exp'` |
+| Logarithmic decay | `'log'` |
+| Sigmoid decay | `'sig'` |
+| Inverse decay | `'inv'` |
+| Step decay | `'step'` |
+| Polynomial decay | `'pol'` |
 
-Example: Run `AKT` model:
+Here is an example to run `AKT` with exponential memory decay using Python file and command line.
+
+#### 1. Python file
+Create a Python file (e.g., run.py) to run, the content is as follows:
 
 ```python
 from edustudio.quickstart import run_edustudio
@@ -92,11 +105,11 @@ run_edustudio(
 
 Then run the following command: python run.py.
 
-2. Run with command
+#### 2. Command
 
 ```
 cd examples
-python run.py --dt Bridge2Algebra_0607 --modeltpl_cfg.cls AKT --traintpl_cfg.decay_function exp
+python run.py --dt Bridge2Algebra_0607 --modeltpl_cfg.cls AKT --traintpl_cfg.decay_function 'exp'
 ```
 
 
