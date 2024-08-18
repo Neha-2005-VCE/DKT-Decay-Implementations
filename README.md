@@ -138,7 +138,3 @@ To find out which templates are used for a model, we can find in the [Reference 
 | [BA06](https://pslcdatashop.web.cmu.edu/KDDCup/) | 207,856 | 493 | 1,146 | 3,656,871 | ✓ | Mathematics-focused educational prediction |  |
 | [NIPS34](https://eedi.com/projects/neurips-education-challenge) | 948 | 57 | 4,918 | 1,382,727 | ✓ | Educational research on diagnostic questions |  |
 | [EN1](https://github.com/riiid/ednet) | 13,169 | 188 | 784,309 | 95,293,926 | ✓ | AI tutoring | ✓ |
-
-
-# Extra TO DO (remove later)
-- Clean all the identifiers in the code (any unnecessary notes, marks, links, especially the content written in chinese)
