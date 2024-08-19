@@ -43,7 +43,8 @@ class DKTForget(GDBaseModel):
             self.integration_compont = IntegrationComponent(
                 n_rgap=self.n_rgap, n_sgap=self.n_sgap, n_pcount=self.n_pcount,
                 emb_dim=self.modeltpl_cfg['emb_size'], device=self.device,
-                integration_type=self.modeltpl_cfg['integration_type']
+                integration_type=self.modeltpl_cfg['integration_type'],
+                decay_function=self.decay_function
             )
             if self.modeltpl_cfg['rnn_or_lstm'] == 'rnn':
                 self.seq_model = nn.RNN(
@@ -136,11 +137,12 @@ class DKTForget(GDBaseModel):
 
 
 class IntegrationComponent(nn.Module):
-    def __init__(self, n_rgap, n_sgap, n_pcount, emb_dim, integration_type="concat_multiply", device="cpu") -> None:
+    def __init__(self, n_rgap, n_sgap, n_pcount, emb_dim, integration_type="concat_multiply", decay_function="exp",device="cpu") -> None:
         super().__init__()
         self.rgap_eye = torch.eye(n_rgap).to(device)
         self.sgap_eye = torch.eye(n_sgap).to(device)
         self.pcount_eye = torch.eye(n_pcount).to(device)
+        self.decay_function = decay_function
         n_total = n_rgap + n_sgap + n_pcount
 
         if integration_type == 'concat':
