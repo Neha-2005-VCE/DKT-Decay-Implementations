@@ -90,8 +90,11 @@ run_edustudio(
 )
 
 ```
+
+Then execute the file:
+
 ```bash
-python run.py.
+python run.py
 ```
 
 DKT models' configuration settings other than decay function can be found at : https://edustudio.readthedocs.io/en/latest/user_guide/reference_table.html#kt-models
