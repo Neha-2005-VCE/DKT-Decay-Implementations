@@ -126,7 +126,7 @@ def get_global_cfg(
     assert datatpl_cls is not None
     assert modeltpl_cls is not None
     assert evaltpl_clses is not None
-    assert len(set(evaltpl_clses)) == len(evaltpl_clses)
+    #assert len(set(evaltpl_clses)) == len(evaltpl_clses)
 
 
     cfg.dot_set('traintpl_cfg.cls', traintpl_cls)
