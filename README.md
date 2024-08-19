@@ -91,13 +91,13 @@ run_edustudio(
 )
 
 ```
-```
+```bash
 python run.py.
 ```
 
 #### 2. Command
 
-```
+```bash
 python run.py --dt Bridge2Algebra_0607 --modeltpl_cfg.cls AKT --traintpl_cfg.decay_function 'exp'
 ```
 DKT models' configuration settings other than decay function can be found at : https://edustudio.readthedocs.io/en/latest/user_guide/reference_table.html#kt-models
