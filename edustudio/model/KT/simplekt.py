@@ -72,7 +72,7 @@ class SimpleKT(GDBaseModel):
         self.model = Architecture(n_blocks=self.n_blocks,
                                   n_heads=self.n_heads, dropout=self.dropout,
                                   d_model=self.d_model,
-                                  d_ff=self.d_ff, kq_same=self.kq_same, seq_len=self.seq_len, device=self.device)
+                                  d_ff=self.d_ff, kq_same=self.kq_same, seq_len=self.seq_len, device=self.device, decay_function = self.decay_function)
 
         self.out = nn.Sequential(
             nn.Linear(self.d_model + embed_l, self.final_fc_dim),
@@ -151,7 +151,7 @@ class SimpleKT(GDBaseModel):
 
 class Architecture(nn.Module):
     def __init__(self, n_blocks, d_model,
-                 d_ff, n_heads, dropout, kq_same, seq_len, device):
+                 d_ff, n_heads, dropout, kq_same, seq_len, device, decay_function):
         super().__init__()
         """
             n_block : number of stacked blocks in the attention
@@ -165,7 +165,7 @@ class Architecture(nn.Module):
 
         self.blocks_2 = nn.ModuleList([
                 TransformerLayer(d_model=d_model, d_feature=d_model // n_heads,
-                                 d_ff=d_ff, dropout=dropout, n_heads=n_heads, kq_same=kq_same, device = device)
+                                 d_ff=d_ff, dropout=dropout, n_heads=n_heads, kq_same=kq_same, device = device, decay_function = decay_function)
                 for _ in range(n_blocks)
             ])
         self.position_emb = CosinePositionalEmbedding(d_model=self.d_model, max_len=seq_len)
@@ -198,7 +198,7 @@ class Architecture(nn.Module):
 
 class TransformerLayer(nn.Module):
     def __init__(self, d_model, d_feature,
-                 d_ff, n_heads, dropout, kq_same, device):
+                 d_ff, n_heads, dropout, kq_same, device, decay_function):
         super().__init__()
         """
             This is a Basic Block of Transformer paper. It containts one Multi-head attention object. Followed by layer norm and postion wise feedforward net and dropout layer.
@@ -207,7 +207,7 @@ class TransformerLayer(nn.Module):
         self.device = device
         # Multi-Head Attention Block
         self.masked_attn_head = MultiHeadAttention(
-            d_model, d_feature, n_heads, dropout, kq_same=kq_same, device=device)
+            d_model, d_feature, n_heads, dropout, kq_same=kq_same, device=device, decay_function = decay_function)
 
         # Two layer norm layer and two droput layer
         self.layer_norm1 = nn.LayerNorm(d_model)
@@ -260,7 +260,7 @@ class TransformerLayer(nn.Module):
 
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, d_model, d_feature, n_heads, dropout, kq_same, device, bias=True):
+    def __init__(self, d_model, d_feature, n_heads, dropout, kq_same, device, decay_function, bias=True):
         super().__init__()
         """
         It has projection layer for getting keys, queries and values. Followed by attention and a connected layer.
@@ -276,6 +276,7 @@ class MultiHeadAttention(nn.Module):
         if kq_same is False:
             self.q_linear = nn.Linear(d_model, d_model, bias=bias)
         self.dropout = nn.Dropout(dropout)
+        self.decay_function = decay_function
         self.proj_bias = bias
         self.out_proj = nn.Linear(d_model, d_model, bias=bias)
         #------AS: add gammas into connected layer
@@ -317,8 +318,8 @@ class MultiHeadAttention(nn.Module):
         v = v.transpose(1, 2)
         # calculate attention using function we will define next
         gammas=self.gammas #-------AS: Add decay factor gamma
-        scores = attention(q, k, v, self.d_k,
-                           mask, self.dropout, zero_pad, self.device,gammas) #------AS: gammas
+        scores = attention(self, q, k, v, self.d_k,
+                           mask, self.dropout, zero_pad, self.device, gammas) #------AS: gammas
 
         # concatenate heads and put through final linear layer
         concat = scores.transpose(1, 2).contiguous() \
