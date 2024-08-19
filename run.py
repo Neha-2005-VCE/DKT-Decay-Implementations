@@ -8,12 +8,12 @@ run_edustudio(
         'decay_function': 'exp'
     },
     datatpl_cfg_dict={
-        'cls': 'KTInterCptUnfoldDataTPL.py'
+        'cls': 'KTInterCptUnfoldDataTPL'
     },
     modeltpl_cfg_dict={
         'cls': 'AKT',
     },
     evaltpl_cfg_dict={
-        'clses': 'PredictionEvalTPL',
+        'clses': ['PredictionEvalTPL'],
     }
 )
