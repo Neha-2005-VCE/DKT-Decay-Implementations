@@ -87,7 +87,7 @@ class AKT(GDBaseModel):
             self.qa_embed = nn.Embedding(2, embed_l)
         # Architecture Object. It contains stack of attention block
         self.model = Architecture(self.n_blocks, self.d_model, self.d_model // self.n_heads,
-                                  self.d_ff, self.n_heads, self.dropout, self.kq_same, self.device)
+                                  self.d_ff, self.n_heads, self.dropout, self.kq_same, self.device,self.decay_function)
 
         self.out = nn.Sequential(
             nn.Linear(self.d_model + embed_l, self.final_fc_dim),
@@ -168,7 +168,7 @@ class AKT(GDBaseModel):
         return self.get_main_loss(**kwargs)
 
 class Architecture(nn.Module):
-    def __init__(self, n_blocks, d_model, d_feature, d_ff, n_heads, dropout, kq_same, device):
+    def __init__(self, n_blocks, d_model, d_feature, d_ff, n_heads, dropout, kq_same, device,decay_function):
         super(Architecture, self).__init__()
         """
             n_block : number of stacked blocks in the attention
@@ -179,11 +179,11 @@ class Architecture(nn.Module):
         self.d_model = d_model
 
         self.blocks_1 = nn.ModuleList([
-            TransformerLayer(d_model, d_feature, d_ff, n_heads, dropout, kq_same, device)
+            TransformerLayer(d_model, d_feature, d_ff, n_heads, dropout, kq_same, device,decay_function)
             for _ in range(n_blocks)
         ])
         self.blocks_2 = nn.ModuleList([
-            TransformerLayer(d_model, d_feature, d_ff, n_heads, dropout, kq_same, device)
+            TransformerLayer(d_model, d_feature, d_ff, n_heads, dropout, kq_same, device,decay_function)
             for _ in range(n_blocks * 2)
         ])
 
@@ -206,7 +206,7 @@ class Architecture(nn.Module):
 
 
 class TransformerLayer(nn.Module):
-    def __init__(self, d_model, d_feature, d_ff, n_heads, dropout, kq_same, device):
+    def __init__(self, d_model, d_feature, d_ff, n_heads, dropout, kq_same, device,decay_function):
         super(TransformerLayer, self).__init__()
         """
         This is a Basic Block of Transformer paper. It contains one Multi-head attention object. Followed by layer
@@ -215,7 +215,7 @@ class TransformerLayer(nn.Module):
         self.device = device
         kq_same = kq_same == 1
         # Multi-Head Attention Block
-        self.masked_attn_head = MultiHeadAttention(d_model, d_feature, n_heads, dropout, device, kq_same=kq_same)
+        self.masked_attn_head = MultiHeadAttention(d_model, d_feature, n_heads, dropout, device, kq_same=kq_same,decay_function=decay_function)
 
         # Two layer norm layer and two dropout layer
         self.layer_norm1 = nn.LayerNorm(d_model)
@@ -261,7 +261,7 @@ class TransformerLayer(nn.Module):
 
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, d_model, d_feature, n_heads, dropout, device, kq_same,  bias=True):
+    def __init__(self, d_model, d_feature, n_heads, dropout, device, kq_same, decay_function, bias=True):
         super(MultiHeadAttention, self).__init__()
         """
         It has projection layer for getting keys, queries and values. Followed by attention and a connected layer.
@@ -277,6 +277,7 @@ class MultiHeadAttention(nn.Module):
         if kq_same is False:
             self.q_linear = nn.Linear(d_model, d_model, bias=bias)
         self.dropout = nn.Dropout(dropout)
+        self.decay_function = decay_function
         self.proj_bias = bias
         self.out_proj = nn.Linear(d_model, d_model, bias=bias)
         self.gammas = nn.Parameter(torch.zeros(n_heads, 1, 1))
@@ -298,7 +299,7 @@ class MultiHeadAttention(nn.Module):
         v = v.transpose(1, 2)
 
         # calculate attention using function we will define next
-        scores = attention(q, k, v, self.d_k, mask, self.dropout, zero_pad, self.device, self.gammas)
+        scores = self.attention(q, k, v, self.d_k, mask, self.dropout, zero_pad, self.device, self.gammas)
 
         # concatenate heads and put through final linear layer
         concat = scores.transpose(1, 2).contiguous().view(bs, -1, self.d_model)
@@ -308,54 +309,59 @@ class MultiHeadAttention(nn.Module):
         return output
 
 
-def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
-    """
-    This is called by Multi-head atention object to find the values.
-    """
-    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)
-    if self.decay_function != "rem":
+    def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None):
+        """
+        This is called by Multi-head atention object to find the values.
+        """
+        if torch.is_tensor(d_k):
+            d_k = d_k.item()
 
-        bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
-        x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
-        x2 = x1.transpose(0, 1).contiguous()
+            # Corrected: Use torch.sqrt for tensor compatibility
+        scores = torch.matmul(q, k.transpose(-2, -1)) / torch.sqrt(torch.tensor(d_k, dtype=torch.float))
 
-        with torch.no_grad():
-            scores_ = scores.masked_fill(mask == 0, -1e32)
-            scores_ = F.softmax(scores_, dim=-1)
-            scores_ = scores_ * mask.float().to(device)
-            distcum_scores = torch.cumsum(scores_, dim=-1)
-            disttotal_scores = torch.sum(scores_, dim=-1, keepdim=True)
-            position_effect = torch.abs(x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)
-            dist_scores = torch.clamp((disttotal_scores - distcum_scores) * position_effect, min=0.)
-            dist_scores = dist_scores.sqrt().detach()
-        m = nn.Softplus()
-        gamma = -1. * m(gamma).unsqueeze(0)
-        if self.decay_function == "exp":
-            total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
-        elif self.decay_function == "log":
-            total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
-        elif self.decay_function == "sig":
-            total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
-        elif self.decay_function == "pol":
-            p=5
-            normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
-            total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
-        elif self.decay_function == "inv":
-            epsilon = 1e-5
-            total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
-        else:
-            decay_rate = 1.5
-            threshold = 0.5
-            total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
-                                       torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
-        
-        scores = scores * total_effect
+        if self.decay_function != "rem":
 
-    scores.masked_fill(mask == 0, -1e23)
-    scores = F.softmax(scores, dim=-1)
-    if zero_pad:
-        pad_zero = torch.zeros(bs, head, 1, seqlen).to(device)
-        scores = torch.cat([pad_zero, scores[:, :, 1:, :]], dim=2)
-    scores = dropout(scores)
-    output = torch.matmul(scores, v)
-    return output
+            bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
+            x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
+            x2 = x1.transpose(0, 1).contiguous()
+
+            with torch.no_grad():
+                scores_ = scores.masked_fill(mask == 0, -1e32)
+                scores_ = F.softmax(scores_, dim=-1)
+                scores_ = scores_ * mask.float().to(device)
+                distcum_scores = torch.cumsum(scores_, dim=-1)
+                disttotal_scores = torch.sum(scores_, dim=-1, keepdim=True)
+                position_effect = torch.abs(x1 - x2)[None, None, :, :].type(torch.FloatTensor).to(device)
+                dist_scores = torch.clamp((disttotal_scores - distcum_scores) * position_effect, min=0.)
+                dist_scores = dist_scores.sqrt().detach()
+            m = nn.Softplus()
+            gamma = -1. * m(gamma).unsqueeze(0)
+            if self.decay_function == "exp":
+                total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
+            elif self.decay_function == "log":
+                total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
+            elif self.decay_function == "sig":
+                total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
+            elif self.decay_function == "pol":
+                p=5
+                normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
+                total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
+            elif self.decay_function == "inv":
+                epsilon = 1e-5
+                total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
+            else:
+                decay_rate = 1.5
+                threshold = 0.5
+                total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
+                                           torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
+
+            scores = scores * total_effect
+
+        scores.masked_fill(mask == 0, -1e23)
+        scores = F.softmax(scores, dim=-1)
+        if zero_pad:
+            pad_zero = torch.zeros(bs, head, 1, seqlen).to(device)
+            scores = torch.cat([pad_zero, scores[:, :, 1:, :]], dim=2)
+        scores = dropout(scores)
+        output = torch.matmul(scores, v)
+        return output
