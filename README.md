@@ -51,7 +51,7 @@ edustudio r2m R2M_#DatasetName --dt #DatasetName --rawpath data/#DatasetName/raw
 ```
 
 ### Run DKT Models with Decay Configuration
-To execute a decay function, adjust the `decay_function` configuration in the Python file or command line. The table below lists all available decay configuration options. For AKT, HawkesKT, RKT, and CT_NCM, the default setting is `'exp'` as explained in their original papers. For DKTForget and SimpleKT, the original model does not consider a memory decay function, hence its default setting is `'non'`. 
+To execute a decay function, adjust the `decay_function` configuration in the Python file. The table below lists all available decay configuration options. For AKT, HawkesKT, RKT, and CT_NCM, the default setting is `'exp'` as explained in their original papers. For DKTForget and SimpleKT, the original model does not consider a memory decay function, hence its default setting is `'non'`. 
 
 | **Name** | **Decay configuration options** |
 |----------|--------------|
@@ -64,9 +64,8 @@ To execute a decay function, adjust the `decay_function` configuration in the Py
 | Step decay | `'step'` |
 | Polynomial decay | `'pol'` |
 
-Below is an example of running `AKT` with exponential decay using a Python file or a command line.
+Below is an example of running `AKT` with exponential decay using Python file.
 
-#### 1. Python file
 Create a Python file (e.g., run.py) to run, an example as below:
 
 ```python
@@ -95,11 +94,6 @@ run_edustudio(
 python run.py.
 ```
 
-#### 2. Command
-
-```bash
-python run.py --dt Bridge2Algebra_0607 --modeltpl_cfg.cls AKT --traintpl_cfg.decay_function 'exp'
-```
 DKT models' configuration settings other than decay function can be found at : https://edustudio.readthedocs.io/en/latest/user_guide/reference_table.html#kt-models
 ## References 
 - The models that have been involved in this research
