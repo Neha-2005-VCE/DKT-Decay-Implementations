@@ -1,18 +1,19 @@
 from edustudio.quickstart import run_edustudio
 
 run_edustudio(
-    dataset='ASSIST_1213',
+    dataset='Bridge2Algebra_0607',
     cfg_file_name=None,
     traintpl_cfg_dict={
         'cls': 'GeneralTrainTPL',
+        'decay_function': 'exp'
     },
     datatpl_cfg_dict={
-        'cls': 'KTInterCptUnfoldDataTPL'
+        'cls': 'KTInterDataTPLCptUnfold'
     },
     modeltpl_cfg_dict={
-        'cls': 'DKVMN',
+        'cls': 'AKT',
     },
     evaltpl_cfg_dict={
-        'clses': ['PredictionEvalTPL'],
+        'clses': 'PredictionEvalTPL',
     }
 )
