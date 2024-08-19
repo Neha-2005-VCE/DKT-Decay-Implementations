@@ -67,7 +67,7 @@ To execute a decay function, adjust the `decay_function` configuration in the Py
 Below is an example of running `AKT` with exponential decay using a Python file or a command line.
 
 #### 1. Python file
-Create a Python file (e.g., run.py) to run, an example is as below:
+Create a Python file (e.g., run.py) to run, an example as below:
 
 ```python
 from edustudio.quickstart import run_edustudio
