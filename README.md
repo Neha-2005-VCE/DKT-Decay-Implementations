@@ -1,5 +1,5 @@
 # DKT-Decay-Implementations
-This repository accompanies the paper "Is there a better way to forget? Modelling Memory Decay in Deep Knowledge Tracing," under review of Knowledge-Based Systems Journal.
+This repository accompanies the paper "Is there a better way to forget? Modelling Memory Decay in Deep Knowledge Tracing," published at Knowledge-Based Systems Journal.
 
 ## Overview
 In this project, we explore the impact of different memory decay mechanisms within the framework of Deep Knowledge Tracing (DKT) models. By integrating various forgetting curves into recent DKT architectures, we aim to better understand how these decay functions influence the model's ability to trace and predict learners' knowledge over time. 
