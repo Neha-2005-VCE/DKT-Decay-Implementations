@@ -61,7 +61,7 @@ class RKT(GDBaseModel):
         self.pos_value_embeds = nn.Embedding(self.max_pos, self.embed_size // self.num_heads)
 
         self.lin_in = nn.Linear(2 * self.embed_size, self.embed_size)
-        self.attn_layers = clone(MultiHeadedAttention(self.embed_size, self.num_heads, self.drop_prob, self.device), self.num_attn_layers)
+        self.attn_layers = clone(MultiHeadedAttention(self.embed_size, self.num_heads, self.drop_prob, self.device, decay_function=self.decay_function), self.num_attn_layers)
         self.dropout = nn.Dropout(p=self.drop_prob)
         self.lin_out = nn.Linear(self.embed_size, 1)
         self.l1 = nn.Parameter(torch.rand(1))
@@ -99,7 +99,7 @@ class RKT(GDBaseModel):
                                                                                                                  -1])]
         item_inputs = item_inputs.to(self.device)
         exer_seq = exer_seq.to(self.device)
-        rel = torch.tensor(rel).to(self.device)
+        rel = torch.tensor(rel, dtype=torch.float32).to(self.device)
 
         inputs = self.get_inputs(item_inputs, label_inputs)
 
@@ -173,10 +173,10 @@ def computeRePos(time_seq):
 def clone(module, num):
     return nn.ModuleList([copy.deepcopy(module) for _ in range(num)])
 
-def attention(self, query, key, value, rel, l1, l2, timestamp, mask=None, dropout=None, device='cpu'):
+def attention(query, key, value, rel, l1, l2, timestamp, mask=None, dropout=None, device='cpu', decay_function='exp'):
     """Compute scaled dot product attention.
     """
-    if self.decay_function == "rem":
+    if decay_function == "rem":
         rel = rel * mask.to(torch.float) # future masking of correlation matrix.
         rel_attn = rel.masked_fill(rel == 0, -10000)
         rel_attn = nn.Softmax(dim=-1)(rel_attn)
@@ -205,27 +205,27 @@ def attention(self, query, key, value, rel, l1, l2, timestamp, mask=None, dropou
         if mask is not None:
             scores = scores.masked_fill(mask, -1e9)
 
-            if self.decay_function == "exp":
+            if decay_function == "exp":
                 time_stamp= torch.exp(-torch.abs(timestamp.float()))
 
-            elif self.decay_function == "log":
+            elif decay_function == "log":
                 time_stamp= torch.div(torch.tensor(1), torch.log(torch.clamp(torch.abs(timestamp.float()) + torch.exp(torch.tensor(1)), min = 0)))
 
-            elif self.decay_function == "sig":
+            elif decay_function == "sig":
                 time_stamp = 1 / (1 + torch.exp(-timestamp.float()))
 
-            elif self.decay_function == "pol":
+            elif decay_function == "pol":
                 normalized_timestamp = timestamp.float() / timestamp.max()
                 time_stamp = (1 - normalized_timestamp) ** 5
 
-            elif self.decay_function == "inv":
+            elif decay_function == "inv":
                 time_stamp = 1 / (1 + torch.abs(timestamp.float()))
 
             else:
                 time_stamp = torch.where(timestamp.float() > 0.5, timestamp.float() * 1.5, timestamp.float())
-                time_stamp = time_stamp.masked_fill(mask, -np.inf)
+                time_stamp = time_stamp.masked_fill(mask, -1e9)
 
-            time_stamp=time_stamp.masked_fill(mask,-np.inf)
+            time_stamp=time_stamp.masked_fill(mask, -1e9)
 
         prob_attn = F.softmax(scores, dim=-1)
         time_attn = F.softmax(time_stamp,dim=-1)
@@ -271,13 +271,14 @@ def relative_attention(query, key, value, rel, l1, l2, pos_key_embeds, pos_value
 
 
 class MultiHeadedAttention(nn.Module):
-    def __init__(self, total_size, num_heads, drop_prob, device):
+    def __init__(self, total_size, num_heads, drop_prob, device, decay_function='exp'):
         super(MultiHeadedAttention, self).__init__()
         assert total_size % num_heads == 0
         self.device = device
         self.total_size = total_size
         self.head_size = total_size // num_heads
         self.num_heads = num_heads
+        self.decay_function = decay_function
         self.linear_layers = clone(nn.Linear(total_size, total_size), 3)
         self.dropout = nn.Dropout(p=drop_prob)
 
@@ -299,7 +300,7 @@ class MultiHeadedAttention(nn.Module):
             out, self.prob_attn = relative_attention(
                 query, key, value, rel, l1, l2, timestamp, pos_key_embeds, pos_value_embeds,  mask, self.dropout, self.device)
         else:
-            out, self.prob_attn = attention(query, key, value, rel, l1, l2, timestamp, mask, self.dropout, self.device)
+            out, self.prob_attn = attention(query, key, value, rel, l1, l2, timestamp, mask, self.dropout, self.device, decay_function=self.decay_function)
 
         out = out.transpose(1, 2).contiguous().view(batch_size, seq_length, self.total_size)
         return out, self.prob_attn
