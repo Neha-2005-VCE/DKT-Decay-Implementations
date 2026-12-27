@@ -60,7 +60,7 @@ def add_topic(answers, questions):
     skills = questions['skill_ids'].apply(parse_skills)
     topic_of = {s: i for i, s in enumerate(sorted(skills.unique()))}
     questions = questions.assign(
-        topic_id=skills.map(topic_of),
+        topic_id=[topic_of[s] for s in skills],
         skill_ids=skills.apply(lambda s: ','.join(map(str, s))))
     # An inner merge drops answers whose question has no skills listed
     return answers.merge(questions, on='question_id', how='inner', validate='many_to_one')
@@ -122,7 +122,7 @@ def clean(name):
         'order_id:token': np.arange(len(df)),
         'difficulty:float': df['difficulty'],
     }).to_csv(f'{folder}/{clean_name}.inter.csv', index=False)
-    (df[['question_id', 'topic_id']].drop_duplicates().sort_values('question_id')
+    pd.DataFrame(df[['question_id', 'topic_id']].drop_duplicates().sort_values('question_id')
      .rename(columns={'question_id': 'exer_id:token', 'topic_id': 'cpt_seq:token_seq'})
      .to_csv(f'{folder}/{clean_name}.exer.csv', index=False))
 
