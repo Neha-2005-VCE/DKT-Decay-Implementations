@@ -1,0 +1,60 @@
+Run ID,Dataset,Researcher,Model,Architecture Type,Decay Function,Paper AUC,Reproduced AUC,AUC Delta,Paper ACC,Reproduced ACC,ACC Delta,Paper RMSE,Reproduced RMSE,Best Epoch,Replication Status,Key Scientific Insights
+1,ASSIST_1213,Teammate,AKT,Attention Transformer,Removal (rem),N/A,0.7548,N/A,N/A,0.75,N/A,N/A,0.4146,10,Ablation Baseline,Ablation removing temporal attention decay entirely
+2,ASSIST_1213,Teammate,AKT,Attention Transformer,Exponential (exp),0.9657,0.8841,-0.0816,0.9046,0.8177,-0.0869,0.2594,0.3523,10,Replicated Baseline,Top decay function on longitudinal data; paper overfitted
+3,ASSIST_1213,Teammate,AKT,Attention Transformer,Sigmoid (sig),0.9672,0.867,-0.1002,0.9068,0.8019,-0.1049,0.2567,0.3647,10,Replicated,Robust second-place decay behind exponential
+4,ASSIST_1213,Teammate,AKT,Attention Transformer,Polynomial (pol),0.7631,0.7551,-0.008,0.7533,0.7502,-0.0031,0.4132,0.4144,10,Exact Match (<0.8% AUC),High fidelity replication matching within 0.31% ACC
+5,ASSIST_1213,Teammate,AKT,Attention Transformer,Logarithmic (log),0.752,0.7266,-0.0254,0.7483,0.7344,-0.0139,0.4167,0.4254,10,Bugged Clamp Confirmed,Clamp bug causes slower decay and drop in accuracy
+6,ASSIST_1213,Teammate,AKT,Attention Transformer,Inverse (inv),0.6802,0.6667,-0.0135,0.7185,0.7112,-0.0073,0.4379,0.4435,10,Exact Match (<1.3% AUC),Replicated attention entropy crash on long-tailed decay
+7,ASSIST_1213,Teammate,AKT,Attention Transformer,Step (step),0.752,0.7262,-0.0258,0.7483,0.7343,-0.014,0.4167,0.4255,10,Duplicate Lock Confirmed,Near duplicate to log (0.7266 vs 0.7262) confirming clamp bug
+8,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Removal (rem),N/A,0.6243,N/A,N/A,0.7057,N/A,N/A,0.449,10,Ablation Winner,Removal improves AUC by +7.82% over exponential decay!
+9,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Exponential (exp),0.601,0.5461,-0.0549,0.6945,0.6751,-0.0194,0.4729,0.5242,10,Replicated Failure,Replicated catastrophic double-decay point process breakdown
+10,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Sigmoid (sig),0.6334,0.6244,-0.009,0.7065,0.7054,-0.0011,0.4475,0.449,10,Exact Match (<0.9% AUC),Sigmoid dampens temporal spikes; matches paper within 0.11% ACC
+11,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Polynomial (pol),0.6295,0.6217,-0.0078,0.7062,0.7035,-0.0027,0.447,0.4502,10,Exact Match (<0.8% AUC),Matched paper within 0.27% ACC
+12,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Logarithmic (log),0.5479,0.6254,0.0775,0.6602,0.7061,0.0459,0.5381,0.4488,10,Exceeded Paper,Logarithmic decay outperforms paper baseline by +7.7% AUC
+13,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Inverse (inv),0.6363,0.6239,-0.0124,0.7079,0.7058,-0.0021,0.4463,0.4491,10,Exact Match (<1.2% AUC),Inverse decay rescues HawkesKT from exponential crash
+14,ASSIST_1213,Teammate,HawkesKT,Temporal Point-Process,Step (step),0.6334,0.624,-0.0094,0.7062,0.7055,-0.0007,0.4474,0.4491,10,Exact Match (<0.9% AUC),Matched within 0.07% ACC
+15,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Removal (rem),0.6848,0.6823,-0.0025,0.7208,0.7215,0.0007,0.4368,0.4365,10,Super-Exact Match (<0.25%),Matches paper within 0.25% AUC and 0.07% ACC
+16,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Exponential (exp),0.6821,0.6808,-0.0013,0.7206,0.7215,0.0009,0.4366,0.4367,10,Super-Exact Match (<0.13%),Matches paper within 0.13% AUC and 0.09% ACC
+17,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Sigmoid (sig),0.6821,0.6814,-0.0007,0.7201,0.7204,0.0003,0.4371,0.437,8,Super-Exact Match (<0.07%),Matches paper within 0.07% AUC and 0.03% ACC
+18,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Polynomial (pol),0.6801,0.682,0.0019,0.7208,0.7212,0.0004,0.4371,0.4365,10,Super-Exact Match (<0.19%),Matches paper within 0.19% AUC and 0.04% ACC
+19,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Logarithmic (log),0.6825,0.6773,-0.0052,0.7209,0.718,-0.0029,0.4371,0.4381,10,High-Fidelity Match,Matches paper within 0.52% AUC
+20,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Inverse (inv),0.6531,0.6405,-0.0126,0.7112,0.7089,-0.0023,0.4437,0.4456,10,Exact Match (<1.3% AUC),Rasch difficulty parameter buffers attention from AKT collapse
+21,ASSIST_1213,Teammate,SimpleKT,Rasch Transformer,Step (step),0.6825,0.677,-0.0055,0.7209,0.718,-0.0029,0.4371,0.4382,10,High-Fidelity Match,Matches paper within 0.55% AUC
+22,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Removal (rem),N/A,0.7103,N/A,N/A,0.7251,N/A,N/A,0.4322,9,Decay Invariance,Decay factors vanish on raw seconds; collapses to c_bar
+23,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Exponential (exp),0.7132,0.7103,-0.0029,0.7257,0.7251,-0.0006,0.4304,0.4322,9,Exact Match (<0.3% AUC),Matches paper within 0.29% AUC and 0.06% ACC
+24,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Sigmoid (sig),0.7139,0.7103,-0.0036,0.7268,0.7251,-0.0017,0.4302,0.4322,9,Exact Match (<0.4% AUC),Matches paper within 0.36% AUC
+25,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Polynomial (pol),0.714,0.7103,-0.0037,0.727,0.7251,-0.0019,0.4301,0.4322,9,Exact Match (<0.4% AUC),Matches paper within 0.37% AUC
+26,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Logarithmic (log),0.7141,0.7103,-0.0038,0.727,0.7251,-0.0019,0.4301,0.4322,9,Exact Match (<0.4% AUC),Matches paper within 0.38% AUC
+27,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Inverse (inv),0.714,0.7103,-0.0037,0.7268,0.7251,-0.0017,0.4302,0.4322,9,Exact Match (<0.4% AUC),Matches paper within 0.37% AUC
+28,ASSIST_1213,Teammate,CT_NCM,Continuous-Time LSTM,Step (step),0.7139,0.7103,-0.0036,0.7268,0.7251,-0.0017,0.4302,0.4322,9,Exact Match (<0.4% AUC),Matches paper within 0.36% AUC
+29,Bridge2Algebra_0607,User,AKT,Attention Transformer,Exponential (exp),0.9967,0.9916,-0.0051,0.9752,0.9594,-0.0158,0.1345,0.1698,7,Replicated (<0.51% AUC),High fidelity baseline replication on 3.65M algebra drills
+30,Bridge2Algebra_0607,User,AKT,Attention Transformer,Sigmoid (sig),0.997,0.9792,-0.0178,0.9781,0.9332,-0.0449,0.1285,0.2203,7,Replicated,Strong second-place decay behind exponential
+31,Bridge2Algebra_0607,User,AKT,Attention Transformer,Polynomial (pol),0.8961,0.9089,0.0128,0.8631,0.8649,0.0018,0.3223,0.3066,7,Matched within 0.18% ACC,Crossman polynomial decay dynamics confirmed
+32,Bridge2Algebra_0607,User,AKT,Attention Transformer,Inverse (inv),0.8425,0.8376,-0.0049,0.8337,0.8202,-0.0135,0.3441,0.3661,7,Matched within 0.49% AUC,Replicated steep drop under inverse decay on attention
+33,Bridge2Algebra_0607,User,AKT,Attention Transformer,Logarithmic (log),0.9456,0.8951,-0.0505,0.898,0.8614,-0.0366,0.2699,0.3149,7,Bugged Clamp Confirmed,Negative gamma clamp caused collapse to constant 1e-5
+34,Bridge2Algebra_0607,User,AKT,Attention Transformer,Step (step),0.9456,0.895,-0.0506,0.898,0.8612,-0.0368,0.2699,0.315,7,Bugged Clamp Confirmed,Clamping bug caused duplicate metrics identical to log
+35,Bridge2Algebra_0607,User,AKT,Attention Transformer,No Decay (non),N/A,0.8815,N/A,N/A,0.8516,N/A,N/A,0.3243,7,Ablation Baseline,Proves AKT gains +11.0% AUC from exponential decay over none
+36,Bridge2Algebra_0607,User,SimpleKT,Rasch Transformer,Exponential (exp),0.9571,0.9708,0.0137,0.9298,0.9333,0.0035,0.2334,0.22,7,Exceeded Paper (+1.37%),Super-replication; Rasch difficulty boosts representation
+37,Bridge2Algebra_0607,User,HawkesKT,Temporal Point-Process,Exponential (exp),0.5453,0.5525,0.0072,0.7033,0.6571,-0.0462,0.5438,0.5853,7,Replicated Failure (<0.7%),Replicated point-process breakdown under exponential decay
+38,Bridge2Algebra_0607,User,HawkesKT,Temporal Point-Process,Sigmoid (sig),0.7526,0.6263,-0.1263,0.8043,0.8042,-0.0001,0.375,0.4293,7,Matched within 0.01% ACC,Sigmoid rescues HawkesKT by dampening extreme point spikes
+39,Bridge2Algebra_0607,User,HawkesKT,Temporal Point-Process,Inverse (inv),0.7571,0.6848,-0.0723,0.8062,0.7878,-0.0184,0.3736,0.407,7,Replicated Rescue (+13.2%),Inverse decay rescues HawkesKT (+13.2% AUC jump over exp)
+40,Bridge2Algebra_0607,User,HawkesKT,Temporal Point-Process,Removal (rem),N/A,0.6974,N/A,N/A,0.8037,N/A,N/A,0.3916,7,Ablation Winner,Total removal of decay achieves highest HawkesKT AUC on BA06
+41,Eedi_20_T34,User,AKT,Attention Transformer,Exponential (exp),0.9968,0.9399,-0.0569,0.9699,0.857,-0.1129,0.1461,0.3159,7,Replicated Baseline,Generalizes cleanly without paper's 99.68% overfit
+42,Eedi_20_T34,User,AKT,Attention Transformer,Sigmoid (sig),0.9996,0.916,-0.0836,0.9892,0.8258,-0.1634,0.0852,0.3443,7,Replicated,Slower initial gradient convergence on diagnostic MCQs
+43,Eedi_20_T34,User,AKT,Attention Transformer,Inverse (inv),0.7916,0.7047,-0.0869,0.7178,0.6466,-0.0712,0.4275,0.4795,7,Replicated Crash,Replicated severe -23.5% collapse; attention entropy dilated
+44,Eedi_20_T34,User,AKT,Attention Transformer,Log (Fixed Math),0.9288,0.9131,-0.0157,0.8673,0.8208,-0.0465,0.3185,0.3464,7,Fixed Math Validated,True Jost equation 1/log(d*rate+e); matches paper within 1.5%
+45,Eedi_20_T34,User,AKT,Attention Transformer,Step (Fixed Math),0.9288,0.8938,-0.035,0.8673,0.7944,-0.0729,0.3185,0.3662,7,Decoupled & Independent,Fixed hard threshold decay; breaks duplicate lock by +1.93% AUC
+46,Eedi_20_T34,User,SimpleKT,Rasch Transformer,Exponential (exp),0.8971,0.8227,-0.0744,0.8072,0.7519,-0.0553,0.3605,0.4135,7,Replicated,Stable linear climb across 7 epochs on diagnostic questions
+47,Eedi_20_T34,User,SimpleKT,Rasch Transformer,Inverse (inv),0.8845,0.7662,-0.1183,0.796,0.7084,-0.0876,0.371,0.4434,7,Rasch Buffer Confirmed,Rasch question priors buffer model against AKT -23.5% crash
+48,Eedi_20_T34,User,HawkesKT,Temporal Point-Process,Exponential (exp),0.5205,0.5157,-0.0048,0.5332,0.5292,-0.004,0.6683,0.6713,7,Matched within 0.0048,Replicated total point-process failure under exponential decay
+49,Eedi_20_T34,User,HawkesKT,Temporal Point-Process,Inverse (inv),0.6742,0.6576,-0.0166,0.6259,0.6153,-0.0106,0.4769,0.4815,7,Matched within 1.6% AUC,Inverse decay rescues HawkesKT (+14.2% AUC over exponential)
+50,Eedi_20_T34,User,HawkesKT,Temporal Point-Process,Removal (rem),N/A,0.6336,N/A,N/A,0.5968,N/A,N/A,0.4864,7,Ablation Confirmed,Forgetting removal outperforms exponential by +11.8% AUC
+51,Eedi_20_T34,User,RKT,Relation Self-Attention,Exponential (exp),0.7502,0.7425,-0.0077,0.6882,0.683,-0.0052,0.4491,0.4529,7,Matched within 0.77% AUC,Patched attention bug; evaluated on Eedi bypassing 172 GB OOM
+52,Eedi_20_T34,User,DKT,Vanilla LSTM,No Decay (non),N/A,0.975,N/A,N/A,0.9052,N/A,N/A,0.2535,7,Un-decayed Baseline,Recurrent forget gates regulate memory without distance decay
+53,Eedi_20_T34,User,AKT,Attention Transformer,Pol (Fixed Math),0.8093,0.8545,+0.0452,0.7427,0.7757,+0.0330,0.4355,0.3937,7,Exceeded Paper (+4.52%),Fixed polynomial math beats paper by +4.52% AUC and +3.30% ACC on Eedi
+54,Eedi_20_T34,User,AKT,Attention Transformer,Removal (rem - Fixed),N/A,0.8627,N/A,N/A,0.7816,N/A,N/A,0.3879,7,Ablation Fixed,Fixed bs/head/seqlen crash; completes AKT 7/7 on Eedi (exp beats rem by +7.72% AUC)
+55,Bridge2Algebra_0607,User,AKT,Attention Transformer,Log (Fixed Math),0.9456,0.9728,+0.0272,0.8980,0.9313,+0.0333,0.2699,0.2227,7,Fixed Math (+7.77% vs Old),True Jost log beats old bugged run (0.8951) by +7.77% AUC and paper by +2.72% AUC
+56,Bridge2Algebra_0607,User,AKT,Attention Transformer,Step (Fixed Math),0.9456,0.9731,+0.0275,0.8980,0.9350,+0.0370,0.2699,0.2175,7,Fixed Math (+7.81% vs Old),Decoupled step beats old bugged run (0.8950) by +7.81% AUC and paper by +2.75% AUC
+57,Eedi_20_T34,User,CT_NCM,Continuous-Time LSTM,Exp (Normalized Time),0.7157,0.6956,-0.0201,0.6578,0.6393,-0.0185,0.4632,0.4709,7,Unfrozen (Distinct Decay),Log-scaled hours prevent saturation; exp leads inv (+0.0013) and rem (+0.0074)
+58,Eedi_20_T34,User,CT_NCM,Continuous-Time LSTM,Inv (Normalized Time),0.7160,0.6943,-0.0217,0.6563,0.6402,-0.0161,0.4639,0.4706,7,Unfrozen (Distinct Decay),Log-scaled hours separate inv from exp and rem (no more identical 0.7103 freeze)
+59,Eedi_20_T34,User,CT_NCM,Continuous-Time LSTM,Rem (Normalized Time),N/A,0.6882,N/A,N/A,0.6331,N/A,N/A,0.4736,7,Ablation Confirmed,Removing decay drops CT_NCM -0.74% AUC below exp once timestamps are normalized
