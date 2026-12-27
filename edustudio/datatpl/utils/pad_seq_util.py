@@ -55,7 +55,7 @@ class PadSeqUtil(object):
             return_idx = np.concatenate(return_idx_list).astype(np.int64)
 
         is_dtype_str = np.issubdtype(dtype, np.str_) or np.issubdtype(
-            dtype, np.unicode_
+            dtype, getattr(np, 'unicode_', np.str_)
         )
         if isinstance(value, str) and dtype != object and not is_dtype_str:
             raise ValueError(
