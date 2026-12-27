@@ -337,8 +337,8 @@ def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None): 
     # d_k: 每一个头的dim
     scores = torch.matmul(q, k.transpose(-2, -1)) / \
              math.sqrt(d_k)  # BS, 8, seqlen, seqlen
+    bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
     if self.decay_function != "rem":
-        bs, head, seqlen = scores.size(0), scores.size(1), scores.size(2)
         #------AS: calculated distance, then apply decay function onto the attention score[same as AKT]
         #------AS: start here---------
         x1 = torch.arange(seqlen).expand(seqlen, -1).to(device)
@@ -358,25 +358,24 @@ def attention(self, q, k, v, d_k, mask, dropout, zero_pad, device, gamma=None): 
                 (disttotal_scores - distcum_scores) * position_effect, min=0.)
             dist_scores = dist_scores.sqrt().detach()
         m = nn.Softplus()
-        gamma = -1. * m(gamma).unsqueeze(0)  # 1,8,1,1
+        rate = m(gamma).unsqueeze(0)  # 1,8,1,1
+        eff_dist = dist_scores * rate
         if self.decay_function == "exp":
-            total_effect = torch.clamp(torch.clamp((dist_scores*gamma).exp(), min=1e-5), max=1e5) #------AS: Exp decay
+            total_effect = torch.clamp(torch.exp(-eff_dist), min=1e-5, max=1.0)
         elif self.decay_function == "log":
-            total_effect = torch.clamp(torch.log1p(torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #------AS:log decay
+            total_effect = torch.clamp(1.0 / torch.log(eff_dist + math.e), min=1e-5, max=1.0)
         elif self.decay_function == "sig":
-            total_effect = torch.clamp(1 / (1 + torch.exp(-dist_scores * gamma)), min=1e-5, max=1e5)  #-----AS: sig decay
+            total_effect = torch.clamp(1.0 / (1.0 + torch.exp(eff_dist - 1.0)), min=1e-5, max=1.0)
         elif self.decay_function == "pol":
-            p=5
-            normalized_factor = torch.clamp(dist_scores * gamma, 0, 1)
-            total_effect = torch.clamp((1 - normalized_factor) ** p, min=1e-5, max=1e5)
+            total_effect = torch.clamp(1.0 / ((1.0 + eff_dist) ** 5), min=1e-5, max=1.0)
         elif self.decay_function == "inv":
-            epsilon = 1e-5
-            total_effect = torch.clamp(1 / (epsilon + torch.clamp(dist_scores * gamma, min=0)), min=1e-5, max=1e5) #-----AS: inverse decay
+            total_effect = torch.clamp(1.0 / (1.0 + eff_dist), min=1e-5, max=1.0)
         else:
-            decay_rate = 1.5
-            threshold = 0.5
-            total_effect = torch.where(dist_scores * gamma > threshold,torch.clamp(dist_scores * gamma * decay_rate, min=1e-5, max=1e5),
-                                                                torch.clamp(dist_scores * gamma, min=1e-5, max=1e5))
+            total_effect = torch.where(
+                eff_dist < 0.5,
+                torch.tensor(1.0, device=device, dtype=eff_dist.dtype),
+                torch.tensor(1e-5, device=device, dtype=eff_dist.dtype),
+            )
         scores = scores * total_effect
     #------AS: Ends here---------
     scores.masked_fill_(mask == 0, -1e32).to(device)

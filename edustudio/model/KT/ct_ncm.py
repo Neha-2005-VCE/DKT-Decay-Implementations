@@ -6,6 +6,7 @@ Reference:
 Reference code:
     https://github.com/BIMK/Intelligent-Education/tree/main/CTNCM
 """
+import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -204,24 +205,29 @@ class CT_NCM(GDBaseModel):
         Returns:
             torch.Tensor: Data inside LSTM
         """
+        # Log-scale time lag in hours so raw-second gaps (e.g., 86400s) do not saturate decay to 0
+        dt = torch.clamp(time_lag.unsqueeze(-1).float(), min=0.0)
+        eff_time = delay * torch.log1p(dt / 3600.0)
+
         if self.decay_function == 'exp':
-            c_delay = c_bar + (c - c_bar) * torch.exp(- delay * time_lag.unsqueeze(-1)) # original
+            c_delay = c_bar + (c - c_bar) * torch.exp(-eff_time)
         elif self.decay_function == 'rem':
             c_delay = c_bar # remove forgetting
         elif self.decay_function == 'sig':
-            sig = nn.Sigmoid()
-            c_delay = c_bar + (c - c_bar) * sig(- delay * time_lag.unsqueeze(-1)) # sigmoid decay
-        elif self.decay_function == 'pol': 
-            c_delay = c_bar + (c - c_bar) * torch.pow(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5), 5)  # poly
-        elif self.decay_function == 'log': 
-            c_delay = c_bar + (c - c_bar) * torch.log1p(torch.clamp(- delay * time_lag.unsqueeze(-1), min=1e-5, max=1e5))  # log
-        elif self.decay_function == 'inv': 
-            c_delay = c_bar + (c - c_bar) * (1.0 / (1.0 + torch.abs(- delay * time_lag.unsqueeze(-1)))) # inverse
+            c_delay = c_bar + (c - c_bar) * torch.sigmoid(1.0 - eff_time)
+        elif self.decay_function == 'pol':
+            c_delay = c_bar + (c - c_bar) * (1.0 / ((1.0 + eff_time) ** 5))
+        elif self.decay_function == 'log':
+            c_delay = c_bar + (c - c_bar) * (1.0 / torch.log(eff_time + math.e))
+        elif self.decay_function == 'inv':
+            c_delay = c_bar + (c - c_bar) * (1.0 / (1.0 + eff_time))
         else:
-            decay_rate = 1.5
-            threshold = 0.5
-            c_delay = c_bar + (c - c_bar) * torch.where(torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0) > threshold, 
-                                                        torch.clamp(- delay * time_lag.unsqueeze(-1), min=0, max=1.0), torch.clamp(- delay * time_lag.unsqueeze(-1) * decay_rate, min=0, max=1.0)) # step
+            step_factor = torch.where(
+                eff_time < 0.5,
+                torch.ones_like(eff_time),
+                torch.zeros_like(eff_time),
+            )
+            c_delay = c_bar + (c - c_bar) * step_factor
 
 
 

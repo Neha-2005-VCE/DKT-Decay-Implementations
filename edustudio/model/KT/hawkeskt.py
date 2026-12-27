@@ -4,6 +4,7 @@ CT_NCM
 Reference:
     Chenyang Wang et al. "Temporal cross-effects in knowledge tracing." in WSDM 2021.
 """
+import math
 import numpy as np
 from ..gd_basemodel import GDBaseModel
 import torch
@@ -128,24 +129,26 @@ class HawkesKT(GDBaseModel):
             if self.decay_function == "exp":
                 cross_effects = alphas * torch.exp(-betas * delta_t)  # The cross_effects of the paper (4)
             elif self.decay_function == "log":
-                cross_effects = torch.div(alphas, torch.log(torch.clamp(betas * delta_t + torch.exp(torch.tensor(1)), min = 0)))
-
+                cross_effects = torch.div(alphas, torch.log(torch.clamp(betas * delta_t, min=0.0) + math.e))
             elif self.decay_function == "sig":
                 sig = nn.Sigmoid()
-                cross_effects = alphas * sig(betas * delta_t)  # The cross_effects of the paper (4)
+                cross_effects = alphas * sig(-betas * delta_t)
             elif self.decay_function == "pol":
                 polynomial_decay = 1 / (1 + betas * delta_t) ** 5
                 cross_effects = alphas * polynomial_decay  # Updated cross_effects with polynomial decay
             elif self.decay_function == "inv":
-                cross_effects = torch.div(alphas, (betas * delta_t + torch.tensor(1)))  # The cross_effects of the paper (4)
+                cross_effects = torch.div(alphas, (betas * delta_t + 1.0))  # The cross_effects of the paper (4)
             else:
-                decay_factor = torch.where(delta_t > 0.5, torch.tensor(1.5).double(), torch.tensor(1.0).double())
+                decay_factor = torch.where(
+                    delta_t > 0.5,
+                    torch.tensor(1.5, dtype=delta_t.dtype, device=delta_t.device),
+                    torch.tensor(1.0, dtype=delta_t.dtype, device=delta_t.device),
+                )
                 cross_effects = alphas * decay_factor
 
             seq_len = skills.shape[1]
             valid_mask = np.triu(np.ones((1, seq_len, seq_len)), k=1)
-            mask = (torch.from_numpy(valid_mask) == 0)
-            mask = mask.cuda() if self.device != 'cpu' else mask
+            mask = (torch.from_numpy(valid_mask) == 0).to(self.device)
             sum_t = cross_effects.masked_fill(mask, 0).sum(-2)
 
             problem_bias = self.problem_base(problems).squeeze(dim=-1)
